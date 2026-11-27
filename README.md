@@ -16,7 +16,7 @@ query builder под одной крышей.
 
 ## Требования
 
-- PHP `^8.1`
+- PHP `^8.1` (включая 8.5)
 - Laravel `10.x` – `13.x`
 - Расширения `ext-json`, `ext-mbstring`, `ext-pdo`
 - Manticore Search с включёнными HTTP (`9308`) и MySQL (`9306`) интерфейсами

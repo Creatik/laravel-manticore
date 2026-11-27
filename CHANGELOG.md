@@ -12,7 +12,7 @@ All notable changes to `drashupkin/laravel-manticore` are documented in this fil
 - Fallback to legacy flat `mysql-connection` when `connections.default` is absent.
 - Enforce `declare(strict_types=1)` on remaining QueryBuilder classes.
 - Expand package tests: `toSql()` with `?`-prefix, `whereIn`, lazy PDO, legacy fallbacks.
-- GitHub Actions PHPUnit matrix (PHP 8.1–8.4 × Laravel 10–13).
+- GitHub Actions PHPUnit matrix (PHP 8.1–8.5 × Laravel 10–13).
 
 ## 1.0.0 - 2026-11-27
 
