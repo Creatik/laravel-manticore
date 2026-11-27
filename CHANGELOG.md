@@ -4,14 +4,13 @@ All notable changes to `drashupkin/laravel-manticore` are documented in this fil
 
 ## Unreleased
 
+- Laravel `Model` + `Query` over the official HTTP client (`manticoresoftware/manticoresearch-php`).
+- `get()` / `first()` / `pluck()` return `Illuminate\Support\Collection` (or models).
+- `Manticore::query()` and `ManticoreDb::table()` share the same HTTP Query layer.
+- `?table` prefix resolution via `http.connections.*.prefix`.
+- `toSearchBody()` for offline debugging/tests.
+- Treat `src/QueryBuilder/` as legacy source (rewritable), not the public API.
 - Rename package namespace to `Creatik\Manticore`.
-- Lazy PDO: sockets open only on `exec()` / real queries, not on `table()` / `toSql()`.
-- `Builder::forgetConnections()` / `QueryBuilderManager::forgetConnections()` for workers and tests.
-- Pass only query-builder keys into the static builder (leave `http`, `logging`,
-  and app sections untouched).
-- Fallback to legacy flat `mysql-connection` when `connections.default` is absent.
-- Enforce `declare(strict_types=1)` on remaining QueryBuilder classes.
-- Expand package tests: `toSql()` with `?`-prefix, `whereIn`, lazy PDO, legacy fallbacks.
 - GitHub Actions PHPUnit matrix (PHP 8.1–8.5 × Laravel 10–13).
 
 ## 1.0.0 - 2026-11-27
@@ -20,8 +19,6 @@ All notable changes to `drashupkin/laravel-manticore` are documented in this fil
 - Laravel service provider with auto-discovery.
 - HTTP client wrapper for `manticoresoftware/manticoresearch-php` (facade `Manticore`).
 - Built-in query builder (facade `ManticoreDb`) ported from
-  `avadim/manticore-query-builder-php` into `src/QueryBuilder/`; the external
-  Composer dependency is no longer required.
-- Automatic query builder initialisation from `config/manticore.php`.
+  `avadim/manticore-query-builder-php` into `src/QueryBuilder/`.
 - Named HTTP connections and per-call timeout overrides.
 - Publishable configuration.

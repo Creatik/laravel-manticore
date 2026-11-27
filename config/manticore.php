@@ -5,10 +5,11 @@ declare(strict_types=1);
 return [
     /*
     |--------------------------------------------------------------------------
-    | Query builder connection (ManticoreQL / MySQL protocol, port 9306)
+    | Legacy MySQL protocol keys (optional)
     |--------------------------------------------------------------------------
     |
-    | Used by ManticoreDb (built-in query builder in src/QueryBuilder/).
+    | Kept for config BC. The primary API uses HTTP (see "http" below).
+    | Table prefix is also read from connections.default when http has none.
     |
     */
     'defaultConnection' => env('MANTICORE_CONNECTION', 'default'),
@@ -20,18 +21,18 @@ return [
             'username' => env('MANTICORE_USER'),
             'password' => env('MANTICORE_PASS'),
             'timeout' => (int) env('MANTICORE_TIMEOUT', 5),
-            'prefix' => '',
-            'force_prefix' => false,
+            'prefix' => env('MANTICORE_PREFIX', ''),
+            'force_prefix' => (bool) env('MANTICORE_FORCE_PREFIX', false),
         ],
     ],
 
     /*
     |--------------------------------------------------------------------------
-    | HTTP client connection (HTTP JSON API, port 9308)
+    | HTTP client (primary) — JSON API, port 9308
     |--------------------------------------------------------------------------
     |
-    | Used by Manticore (manticoresoftware/manticoresearch-php).
-    | Named connections are supported: Manticore::connection('name').
+    | Used by Manticore / ManticoreDb Laravel Query and Model.
+    | Named connections: Manticore::connection('name').
     |
     */
     'http' => [
@@ -45,6 +46,8 @@ return [
                 'connect_timeout' => (int) env('MANTICORE_HTTP_CONNECT_TIMEOUT', 10),
                 'username' => env('MANTICORE_HTTP_USER'),
                 'password' => env('MANTICORE_HTTP_PASS'),
+                'prefix' => env('MANTICORE_PREFIX', ''),
+                'force_prefix' => (bool) env('MANTICORE_FORCE_PREFIX', false),
             ],
         ],
     ],

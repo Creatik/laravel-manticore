@@ -1,96 +1,59 @@
 # Правила проекта drashupkin/laravel-manticore
 
-Цель проекта: лучшая обёртка Manticore Search для Laravel — один Composer-пакет,
-который закрывает оба способа работы с Manticore (официальный HTTP-клиент и
-fluent query builder) без внешних пакетов avadim.
+Цель: лучшая Laravel-обёртка над Manticore Search на официальном клиенте
+[`manticoresoftware/manticoresearch-php`](https://github.com/manticoresoftware/manticoresearch-php)
+и [manual.manticoresearch.com](https://manual.manticoresearch.com/).
 
-## Структура
+## Публичный API (основной)
 
 ```text
 src/
-├── ManticoreServiceProvider.php   # провайдер: регистрация, mergeConfigFrom, publishes
-├── ManticoreManager.php           # официальный HTTP-клиент (фасад Manticore)
-├── QueryBuilderManager.php        # Laravel-обвязка query builder'а (фасад ManticoreDb)
-├── Facades/
-│   ├── Manticore.php              # HTTP-клиент
-│   └── ManticoreDb.php            # query builder
-└── QueryBuilder/                  # встроенный query builder (порт avadim, MIT)
-    ├── Builder.php                # статический вход: init/connection/table/sql
-    ├── Connection.php
-    ├── Query.php
-    ├── Parser.php
-    ├── ResultSet.php
-    ├── Facet.php
-    ├── QueryCondition.php
-    ├── QueryConditionSet.php
-    ├── Client/PDOClient.php
-    └── Schema/SchemaColumn.php, Schema/SchemaTable.php
+├── Model.php                      # Eloquent-like документ
+├── Query.php                      # Laravel Builder → HTTP Search → Collection
+├── Support/TableName.php          # префикс ?table
+├── ManticoreManager.php           # фасад Manticore (client + query)
+├── QueryBuilderManager.php        # фасад ManticoreDb → тот же Query
+├── ManticoreServiceProvider.php
+└── Facades/Manticore.php, ManticoreDb.php
 ```
+
+`src/QueryBuilder/` — устаревший исходник (avadim MIT). Можно переписывать и
+удалять по мере замены. Не тащить его API наружу. Пока файлы derived — сохранять
+`LICENSE-AVADIM-QUERY-BUILDER` / `NOTICE.md`.
 
 ## Жёсткие правила
 
-1. **Не добавлять зависимость `avadim/manticore-query-builder-php` или
-   `avadim/manticore-query-builder-laravel`.** Query builder живёт в
-   `src/QueryBuilder/`, перенесён из MIT-пакета `avadim` с сохранением
-   лицензии (`LICENSE-AVADIM-QUERY-BUILDER`, `NOTICE.md`). Не удалять эти
-   файлы и не менять копирайты перенесённого кода.
+1. **Движок поиска — официальный HTTP-клиент** (`Manticoresearch\Client` /
+   `Search` / `Table`), порт 9308. Документация поведения — manual.manticoresearch.com
+   (MATCH / filters / sort / limit / aggs).
 
-2. **Единственные допустимые runtime-зависимости пакета:**
+2. **Laravel-синтаксис снаружи:** `Model` + `Query`, результаты — `Illuminate\Support\Collection`.
+   `match()` по умолчанию = `query_string`. `where*` → `filter`. `orderBy` → `sort`.
+   `get()` / `first()` / `pluck()` — Collection / модель.
+
+3. **Не добавлять** composer-зависимости `avadim/*`. Runtime deps только:
    `php`, `ext-json`, `ext-mbstring`, `ext-pdo`, `illuminate/contracts`,
    `illuminate/support`, `manticoresoftware/manticoresearch-php`, `psr/log`.
-   Всё остальное — только в `require-dev` (orchestra/testbench, phpunit).
-   Любое изменение `composer.json` согласовывать с пользователем.
+   Изменения `composer.json` согласовывать с пользователем.
 
-3. **Два разных порта — два разных клиента:**
-   - HTTP JSON API (порт 9308): фасад `Manticore`, менеджер `ManticoreManager`,
-     внутри только официальный `Manticoresearch\Client`.
-   - ManticoreQL/MySQL-протокол (порт 9306): фасад `ManticoreDb`,
-     менеджер `QueryBuilderManager`, внутри `Creatik\Manticore\QueryBuilder`.
-   - Не смешивать их в одном классе. Конфиг: `connections` (9306) и `http` (9308).
+4. **BC crm.voltag.ru:**
+   - `ManticoreDb::table('?catalog')->select(...)->match(...)->where(...)->get()`
+   - префикс `?` из `http.connections.*.prefix` (fallback `connections.*.prefix`)
+   - `Manticore`: `client()`, `connection(5|'name')`, `table()`, `search()`, `sql()`,
+     `escapeMatch()`, плюс `query($table)`
+   - flat `connection` fallback; app-секции (`catalog_index`, `vector`, …) не удалять
 
-4. **Обратная совместимость с проектом `crm.voltag.ru`:**
-   - Фасад `ManticoreDb::table('?catalog')->select(...)->match(...)->exec()`
-     должен работать без ручного `init()`. Префикс `?` в имени таблицы
-     подставляется из `connections.*.prefix`.
-   - Фасад `Manticore` должен повторять API старого
-     `App\Services\Manticore\ManticoreManager`: `client()`, `connection(int $timeout)`,
-     `table()`, `search()`, `sql()`, `escapeMatch()`. `connection(5)` — таймаут,
-     `connection('name')` — именованное HTTP-соединение.
-   - Старые плоские ключи конфига `connection` и `mysql-connection` читаются
-     как fallback. Секции `catalog_index`, `vector`, `paginate_max_matches`,
-     `auto_escape_search_phrase`, `engine` не трогать и не удалять.
+5. **Ленивость:** менеджеры не открывают сеть в конструкторе. HTTP уходит только
+   на `get()` / `exec()` / `sql()` / raw client calls. `toSearchBody()` — без сети.
 
-5. **Ленивые соединения.** Ни один менеджер не должен открывать соединение
-   (PDO/curl) в конструкторе или при resolve из контейнера. `PDOClient`
-   подключается только при реальном запросе (`exec`/`query`/`select`/…),
-   не при `table()` / `toSql()`. Исключение: `boot()` провайдера вызывает
-   только `QueryBuilderManager::configure()` (передача конфига в
-   статический `Builder::init`), без подключения.
+6. **Версии:** PHP `^8.1` (включая 8.5), Laravel `10.x`–`13.x`.
 
-6. **Совместимость версий:** PHP `^8.1`, Laravel `10.x`–`13.x`. Не использовать
-   функции PHP 8.2+/8.3+, если можно обойтись 8.1 (только если реально короче).
+## Соглашения
 
-## Соглашения по коду
-
-- `declare(strict_types=1);` в начале каждого PHP-файла.
-- Namespace корня пакета: `Creatik\Manticore\`. Встроенный builder:
-  `Creatik\Manticore\QueryBuilder\...` (пути и имена файлов перенесённых
-  классов не менять — это упрощает сравнение с апстримом).
-- Докблоки фасадов `@method` держать актуальными при изменении менеджеров.
-- Комментарии и документация — на русском (README) / английский допустим
-  в PHPDoc для публичного API.
-- Минимальные изменения в `src/QueryBuilder/`: сначала адаптация под наш
-  namespace/стиль, оптимизации — только отдельными осмысленными правками.
-
-## Тестирование
-
-- Тесты — PHPUnit 11 + orchestra/testbench, каталог `tests/`,
-  базовый класс `tests/TestCase.php`.
-- Тесты **не должны требовать работающий сервер Manticore**. Проверяем:
-  конфиг, резолвинг фасадов/менеджеров, генерацию SQL (`toSql()`),
-  разбор конфигурации, ленивость клиента.
-- Запуск: `vendor/bin/phpunit`. Перед завершением любой задачи прогонять
-  `php -l` по всем файлам `src/` и тесты.
+- Namespace: `Creatik\Manticore\`
+- `declare(strict_types=1);` в каждом PHP-файле
+- README на русском; PHPDoc публичного API — EN ок
+- Тесты без живого Manticore: body через `toSearchBody()`, hydrate Model из ResultHit
 
 ## Проверка в конце задачи
 
@@ -99,5 +62,3 @@ find src config tests -name '*.php' -print0 | xargs -0 -n1 php -l
 composer validate --strict
 vendor/bin/phpunit
 ```
-
-Все три команды должны проходить без ошибок.

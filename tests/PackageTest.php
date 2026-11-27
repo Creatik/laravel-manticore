@@ -7,13 +7,13 @@ namespace Creatik\Manticore\Tests;
 use Creatik\Manticore\Facades\Manticore;
 use Creatik\Manticore\Facades\ManticoreDb;
 use Creatik\Manticore\ManticoreManager;
-use Creatik\Manticore\QueryBuilder\Builder as BaseBuilder;
-use Creatik\Manticore\QueryBuilder\Parser;
-use Creatik\Manticore\QueryBuilder\Query;
+use Creatik\Manticore\Query;
 use Creatik\Manticore\QueryBuilderManager;
+use Creatik\Manticore\Support\TableName;
+use Creatik\Manticore\Tests\Fixtures\Catalog;
 use InvalidArgumentException;
 use Manticoresearch\Client;
-use stdClass;
+use Manticoresearch\ResultHit;
 
 class PackageTest extends TestCase
 {
@@ -86,99 +86,90 @@ class PackageTest extends TestCase
         $this->assertSame('foo\(bar\)', $manager->escapeMatch('foo(bar)'));
     }
 
-    public function test_query_builder_is_configured_automatically(): void
+    public function test_table_prefix_placeholder_resolves(): void
     {
-        $db = $this->app->make(QueryBuilderManager::class);
-        $db->configure();
-
-        $this->assertSame('default', $db->getDefaultConnection());
-
-        $builderConfig = BaseBuilder::currentConfig();
-        $this->assertSame('default', $builderConfig['defaultConnection']);
-        $this->assertSame(9306, $builderConfig['connections']['default']['port']);
-        $this->assertArrayNotHasKey('http', $builderConfig);
-        $this->assertArrayNotHasKey('logging', $builderConfig);
+        $this->assertSame('dev_catalog', TableName::resolve('?catalog', 'dev_'));
+        $this->assertSame('dev_catalog', TableName::resolve('catalog', 'dev_', true));
+        $this->assertSame('catalog', TableName::resolve('catalog', 'dev_'));
     }
 
-    public function test_mysql_connection_legacy_fallback(): void
+    public function test_query_builds_http_search_body(): void
     {
-        config([
-            'manticore.connections' => [],
-            'manticore.mysql-connection' => [
-                'host' => '127.0.0.1',
-                'port' => 9306,
-                'prefix' => 'crm_',
+        config(['manticore.http.connections.default.prefix' => 'dev_']);
+
+        $body = Manticore::query('?catalog')
+            ->select(['voltagnumber', 'mnfr'])
+            ->match('колодки')
+            ->where('show_in_catalog', 1)
+            ->whereIn('status', [1, 2])
+            ->orderByDesc('weight()')
+            ->limit(10)
+            ->toSearchBody();
+
+        $this->assertSame('dev_catalog', $body['table']);
+        $this->assertSame(10, $body['limit']);
+        $this->assertSame(['voltagnumber', 'mnfr'], $body['_source']);
+        $this->assertSame([['weight()' => 'desc']], $body['sort']);
+        $this->assertSame('колодки', $body['query']['bool']['must'][0]['query_string']);
+        $this->assertSame(['show_in_catalog' => 1], $body['query']['bool']['must'][1]['equals']);
+        $this->assertSame(['status' => [1, 2]], $body['query']['bool']['must'][2]['in']);
+    }
+
+    public function test_manticore_db_uses_same_http_query(): void
+    {
+        $query = ManticoreDb::table('catalog')->match('x')->where('a', 1);
+
+        $this->assertInstanceOf(Query::class, $query);
+        $body = $query->toSearchBody();
+        $this->assertSame('catalog', $body['table']);
+        $this->assertSame('x', $body['query']['bool']['must'][0]['query_string']);
+    }
+
+    public function test_raw_where_expression_from_crm(): void
+    {
+        $body = Manticore::query('catalog')
+            ->andWhere('show_in_catalog = 1')
+            ->toSearchBody();
+
+        $this->assertSame(['show_in_catalog' => 1], $body['query']['bool']['must'][0]['equals']);
+    }
+
+    public function test_model_hydrates_from_hit(): void
+    {
+        $hit = new ResultHit([
+            '_id' => 42,
+            '_score' => 1500,
+            '_source' => [
+                'mnfr' => 'BOSCH',
+                'sef' => 'bosch-pads',
             ],
         ]);
 
-        $db = new QueryBuilderManager($this->app['config']);
-        $db->configure();
+        $model = Catalog::newFromHit($hit);
 
-        $builderConfig = BaseBuilder::currentConfig();
-        $this->assertSame('crm_', $builderConfig['connections']['default']['prefix']);
-        $this->assertSame(9306, $builderConfig['connections']['default']['port']);
+        $this->assertInstanceOf(Catalog::class, $model);
+        $this->assertSame(42, $model->id);
+        $this->assertSame('BOSCH', $model->mnfr);
+        $this->assertSame(1500, $model->score);
+        $this->assertSame('BOSCH', $model['mnfr']);
+        $this->assertSame(1500, $model->toArray()['_score']);
     }
 
-    public function test_table_prefix_placeholder_resolves(): void
+    public function test_model_query_targets_prefixed_table(): void
     {
-        $this->assertSame('dev_catalog', Parser::resolveTableName('?catalog', 'dev_'));
-        $this->assertSame('dev_catalog', Parser::resolveTableName('catalog', 'dev_', true));
-        $this->assertSame('catalog', Parser::resolveTableName('catalog', 'dev_'));
+        config(['manticore.http.connections.default.prefix' => 'crm_']);
+
+        $body = Catalog::query()->match('колодки')->limit(5)->toSearchBody();
+
+        $this->assertSame('crm_catalog', $body['table']);
+        $this->assertSame(5, $body['limit']);
     }
 
-    public function test_query_to_sql_applies_prefix_without_server(): void
+    public function test_model_static_forwarding_builds_query(): void
     {
-        $query = new Query([
-            'prefix' => 'dev_',
-            'client' => new stdClass(),
-        ], '?catalog');
+        $body = Catalog::match('pads')->where('show_in_catalog', 1)->toSearchBody();
 
-        $sql = $query
-            ->select(['voltagnumber', 'mnfr'])
-            ->match('колодки')
-            ->andWhere('show_in_catalog = 1')
-            ->orderByDesc('weight()')
-            ->limit(10)
-            ->toSql();
-
-        $this->assertSame(
-            "SELECT voltagnumber, mnfr FROM dev_catalog WHERE MATCH('колодки') AND (show_in_catalog = 1) ORDER BY weight() DESC LIMIT 10",
-            $sql
-        );
-    }
-
-    public function test_facade_to_sql_stays_lazy_and_supports_where_in(): void
-    {
-        config(['manticore.connections.default.prefix' => 'dev_']);
-
-        $db = $this->app->make(QueryBuilderManager::class);
-        $db->configure();
-        $db->forgetConnections();
-
-        $sql = ManticoreDb::table('?catalog')
-            ->select(['id', 'mnfr'])
-            ->match('колодки')
-            ->andWhereIn('status', [1, 2])
-            ->limit(5)
-            ->toSql();
-
-        $this->assertSame(
-            "SELECT id, mnfr FROM dev_catalog WHERE MATCH('колодки') AND ((status IN(1,2))) LIMIT 5",
-            $sql
-        );
-        $this->assertFalse(BaseBuilder::connection()->client()->isConnected());
-    }
-
-    public function test_forget_connections_clears_cache(): void
-    {
-        $db = $this->app->make(QueryBuilderManager::class);
-        $db->configure();
-
-        $first = BaseBuilder::connection();
-        $db->forgetConnections();
-        $second = BaseBuilder::connection();
-
-        $this->assertNotSame($first, $second);
-        $this->assertFalse($second->client()->isConnected());
+        $this->assertSame('pads', $body['query']['bool']['must'][0]['query_string']);
+        $this->assertSame(['show_in_catalog' => 1], $body['query']['bool']['must'][1]['equals']);
     }
 }

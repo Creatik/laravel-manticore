@@ -4,55 +4,49 @@ declare(strict_types=1);
 
 namespace Creatik\Manticore;
 
-use Creatik\Manticore\QueryBuilder\Builder as BaseBuilder;
-use Creatik\Manticore\QueryBuilder\Connection;
-use Creatik\Manticore\QueryBuilder\Query;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use Psr\Log\LoggerInterface;
 
 /**
- * Laravel glue for the built-in query builder.
+ * Laravel facade entry for ManticoreDb.
  *
- * The upstream builder keeps connections in static state, so this manager
- * re-initialises it only when the application config actually changes
- * (which keeps long-running workers and tests predictable).
+ * Builds the same HTTP Query layer as Manticore::query() so CRM-style
+ * ManticoreDb::table('?catalog')->match(...)->get() uses the official client.
  */
 class QueryBuilderManager
 {
-    protected ?string $initializedSignature = null;
-
     public function __construct(
         protected ConfigRepository $config,
         protected ?LoggerInterface $logger = null,
+        protected ?ManticoreManager $manticore = null,
     ) {
     }
 
     /**
-     * Push the Laravel config into the underlying static builder.
+     * Kept for BC with the service provider boot() call.
      */
     public function configure(): void
     {
-        $builderConfig = $this->builderConfig();
-        $signature = md5(serialize($builderConfig));
-
-        if ($signature === $this->initializedSignature) {
-            return;
-        }
-
-        BaseBuilder::init($builderConfig, $this->logger);
-        $this->initializedSignature = $signature;
+        // HTTP Query does not need static init.
     }
 
-    public function connection(?string $name = null): Connection
+    public function manticore(): ManticoreManager
     {
-        $this->configure();
+        return $this->manticore ??= app(ManticoreManager::class);
+    }
 
-        return BaseBuilder::connection($name);
+    public function connection(?string $name = null): ManticoreManager
+    {
+        if ($name === null) {
+            return $this->manticore();
+        }
+
+        return $this->manticore()->connection($name);
     }
 
     public function table(string $name): Query
     {
-        return $this->connection()->table($name);
+        return $this->manticore()->query($name);
     }
 
     /**
@@ -60,32 +54,38 @@ class QueryBuilderManager
      */
     public function index(string $name): Query
     {
-        return $this->connection()->index($name);
+        return $this->table($name);
     }
 
-    public function sql(string $sql): Query
+    public function query(string $table): Query
     {
-        return $this->connection()->sql($sql);
+        return $this->table($table);
+    }
+
+    /**
+     * Raw SQL via HTTP /sql endpoint.
+     *
+     * @return array<int, mixed>
+     */
+    public function sql(string $sql, bool $raw = true): array
+    {
+        return $this->manticore()->sql($sql, $raw);
     }
 
     public function getDefaultConnection(): string
     {
-        return (string) $this->config->get('manticore.defaultConnection', 'default');
+        return $this->manticore()->getDefaultConnection();
     }
 
     public function setDefaultConnection(string $name): void
     {
+        $this->config->set('manticore.http.default', $name);
         $this->config->set('manticore.defaultConnection', $name);
-        $this->initializedSignature = null;
-        BaseBuilder::forgetConnections();
     }
 
-    /**
-     * Drop cached PDO connections without changing config.
-     */
     public function forgetConnections(): void
     {
-        BaseBuilder::forgetConnections();
+        // No PDO cache on the HTTP path.
     }
 
     public function getLogger(): ?LoggerInterface
@@ -94,44 +94,10 @@ class QueryBuilderManager
     }
 
     /**
-     * Forward static helpers (showTables, create, drop, describe, ...) to the
-     * upstream builder and connection methods to the active connection.
+     * @param  array<int, mixed>  $parameters
      */
     public function __call(string $method, array $parameters): mixed
     {
-        $this->configure();
-
-        if (method_exists(BaseBuilder::class, $method)) {
-            return BaseBuilder::$method(...$parameters);
-        }
-
-        return $this->connection()->{$method}(...$parameters);
-    }
-
-    /**
-     * Only the keys the static builder understands. App-specific sections
-     * (http, logging, catalog_index, vector, …) stay in Laravel config.
-     *
-     * @return array{defaultConnection: string, connections: array<string, mixed>}
-     */
-    protected function builderConfig(): array
-    {
-        $config = (array) $this->config->get('manticore', []);
-
-        $connections = $config['connections'] ?? [];
-        if (! is_array($connections)) {
-            $connections = [];
-        }
-
-        // Backward compatibility with the old flat "mysql-connection" section.
-        $legacyMysql = $this->config->get('manticore.mysql-connection');
-        if (is_array($legacyMysql) && $legacyMysql !== [] && ! isset($connections['default'])) {
-            $connections['default'] = $legacyMysql;
-        }
-
-        return [
-            'defaultConnection' => (string) ($config['defaultConnection'] ?? 'default'),
-            'connections' => $connections,
-        ];
+        return $this->manticore()->{$method}(...$parameters);
     }
 }

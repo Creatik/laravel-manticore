@@ -20,17 +20,17 @@ class ManticoreServiceProvider extends ServiceProvider
         $this->app->alias(ManticoreManager::class, 'manticore');
 
         $this->app->singleton(QueryBuilderManager::class, function (Container $app): QueryBuilderManager {
-            return new QueryBuilderManager($app['config'], $this->resolveLogger($app));
+            return new QueryBuilderManager(
+                $app['config'],
+                $this->resolveLogger($app),
+                $app->make(ManticoreManager::class),
+            );
         });
         $this->app->alias(QueryBuilderManager::class, 'manticore.db');
     }
 
     public function boot(): void
     {
-        // Keeps direct static calls to Creatik\Manticore\QueryBuilder\Builder
-        // working without an explicit Builder::init() in application code.
-        $this->app->make(QueryBuilderManager::class)->configure();
-
         if ($this->app->runningInConsole()) {
             $this->publishes([
                 __DIR__.'/../config/manticore.php' => $this->app->configPath('manticore.php'),

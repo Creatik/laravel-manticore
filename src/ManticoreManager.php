@@ -59,6 +59,22 @@ class ManticoreManager
         return (string) $this->config->get('manticore.http.default', 'default');
     }
 
+    /**
+     * Laravel-style query builder over HTTP JSON search.
+     */
+    public function query(string $table): Query
+    {
+        $connection = $this->resolveConnection();
+
+        return new Query($this->client(), $table, [
+            'prefix' => (string) ($connection['prefix'] ?? $this->config->get('manticore.connections.default.prefix', '')),
+            'force_prefix' => (bool) ($connection['force_prefix'] ?? $this->config->get('manticore.connections.default.force_prefix', false)),
+        ]);
+    }
+
+    /**
+     * Raw official Table API (low-level).
+     */
     public function table(string $name): Table
     {
         return $this->client()->table($name);
@@ -89,6 +105,14 @@ class ManticoreManager
     public function escapeMatch(string $value): string
     {
         return Table::escape($value);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function connectionConfig(): array
+    {
+        return $this->resolveConnection();
     }
 
     /**
