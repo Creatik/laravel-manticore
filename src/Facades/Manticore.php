@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Facade;
  * @method static \Manticoresearch\Search search(string $table)
  * @method static array sql(string $query, bool $raw = true)
  * @method static string escapeMatch(string $value)
+ * @method static mixed token(array $body = [])
  *
  * @see ManticoreManager
  */

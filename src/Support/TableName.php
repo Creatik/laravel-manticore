@@ -9,6 +9,9 @@ namespace Creatik\Manticore\Support;
  */
 final class TableName
 {
+    /**
+     * Replace a leading "?" with the connection prefix. With force prefix, prepend it to every name.
+     */
     public static function resolve(string $name, string $prefix = '', bool $forcePrefix = false): string
     {
         $name = trim($name);

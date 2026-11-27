@@ -1,5 +1,5 @@
 {
-    "name": "drashupkin/laravel-manticore",
+    "name": "creatik/laravel-manticore",
     "description": "Laravel integration for Manticore Search: the official HTTP client and a fluent query builder in one package.",
     "keywords": [
         "laravel",

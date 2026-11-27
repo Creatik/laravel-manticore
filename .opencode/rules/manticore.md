@@ -1,4 +1,4 @@
-# Правила проекта drashupkin/laravel-manticore
+# Правила проекта creatik/laravel-manticore
 
 Цель: лучшая Laravel-обёртка над Manticore Search на официальном клиенте
 [`manticoresoftware/manticoresearch-php`](https://github.com/manticoresoftware/manticoresearch-php)
@@ -16,10 +16,6 @@ src/
 ├── ManticoreServiceProvider.php
 └── Facades/Manticore.php, ManticoreDb.php
 ```
-
-`src/QueryBuilder/` — устаревший исходник (avadim MIT). Можно переписывать и
-удалять по мере замены. Не тащить его API наружу. Пока файлы derived — сохранять
-`LICENSE-AVADIM-QUERY-BUILDER` / `NOTICE.md`.
 
 ## Жёсткие правила
 
@@ -52,6 +48,7 @@ src/
 
 - Namespace: `Creatik\Manticore\`
 - `declare(strict_types=1);` в каждом PHP-файле
+- У каждого публичного метода PHPDoc с описанием (что делает), не только `@param`/`@return`
 - README на русском; PHPDoc публичного API — EN ок
 - Тесты без живого Manticore: body через `toSearchBody()`, hydrate Model из ResultHit
 

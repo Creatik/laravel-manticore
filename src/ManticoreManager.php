@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Creatik\Manticore;
 
+use Creatik\Manticore\Http\TokenRequest;
+use Creatik\Manticore\Sql\Statement;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use Manticoresearch\Client;
 use Manticoresearch\Search;
@@ -97,6 +99,190 @@ class ManticoreManager
         $result = $this->client()->sql($query, $raw);
 
         return is_array($result) ? $result : [];
+    }
+
+    /**
+     * Create or rotate a bearer token for the configured HTTP user. Requires basic auth.
+     *
+     * @param  array<string, mixed>  $body
+     */
+    public function token(array $body = []): mixed
+    {
+        $response = $this->client()->request(new TokenRequest(['body' => $body]));
+
+        return $response->getResponse();
+    }
+
+    /**
+     * Create a chat model used by conversational search.
+     *
+     * @param  array<string, string|int>  $options
+     * @return array<int, mixed>
+     * @see https://manual.manticoresearch.com/Searching/Conversational_search
+     */
+    public function createChatModel(string $name, array $options): array
+    {
+        return $this->sql($this->createChatModelSql($name, $options));
+    }
+
+    /**
+     * SQL for CREATE CHAT MODEL, without sending it.
+     *
+     * @param  array<string, string|int>  $options
+     */
+    public function createChatModelSql(string $name, array $options): string
+    {
+        return Statement::createChatModel($name, $options);
+    }
+
+    /**
+     * SQL for SHOW CHAT MODELS, without sending it.
+     */
+    public function showChatModelsSql(): string
+    {
+        return Statement::showChatModels();
+    }
+
+    /**
+     * SQL for DESCRIBE CHAT MODEL, without sending it.
+     */
+    public function describeChatModelSql(string $name): string
+    {
+        return Statement::describeChatModel($name);
+    }
+
+    /**
+     * SQL for DROP CHAT MODEL, without sending it.
+     */
+    public function dropChatModelSql(string $name, bool $ifExists = false): string
+    {
+        return Statement::dropChatModel($name, $ifExists);
+    }
+
+    /**
+     * SHOW TABLES, optionally filtered by a LIKE pattern.
+     *
+     * @return array<int, mixed>
+     */
+    public function showTables(?string $like = null): array
+    {
+        return $this->sql($this->showTablesSql($like));
+    }
+
+    /**
+     * SQL for SHOW TABLES, without sending it.
+     */
+    public function showTablesSql(?string $like = null): string
+    {
+        return Statement::showTables($like);
+    }
+
+    /**
+     * SHOW STATUS counters for this node.
+     *
+     * @return array<int, mixed>
+     */
+    public function serverStatus(): array
+    {
+        return $this->sql(Statement::showStatus());
+    }
+
+    /**
+     * SHOW VARIABLES, optionally filtered by a LIKE pattern.
+     *
+     * @return array<int, mixed>
+     */
+    public function variables(?string $like = null): array
+    {
+        return $this->sql(Statement::showVariables($like));
+    }
+
+    /**
+     * SQL for SHOW VARIABLES, without sending it.
+     */
+    public function variablesSql(?string $like = null): string
+    {
+        return Statement::showVariables($like);
+    }
+
+    /**
+     * SHOW THREADS.
+     *
+     * @return array<int, mixed>
+     */
+    public function threads(): array
+    {
+        return $this->sql(Statement::showThreads());
+    }
+
+    /**
+     * SHOW META for the latest statement in the session.
+     *
+     * @return array<int, mixed>
+     */
+    public function meta(): array
+    {
+        return $this->sql(Statement::showMeta());
+    }
+
+    /**
+     * SHOW PROFILE for the latest statement in the session.
+     *
+     * @return array<int, mixed>
+     */
+    public function profile(): array
+    {
+        return $this->sql(Statement::showProfile());
+    }
+
+    /**
+     * SHOW PLAN for the latest statement in the session.
+     *
+     * @return array<int, mixed>
+     */
+    public function plan(): array
+    {
+        return $this->sql(Statement::showPlan());
+    }
+
+    /**
+     * SHOW WARNINGS for the latest statement in the session.
+     *
+     * @return array<int, mixed>
+     */
+    public function warnings(): array
+    {
+        return $this->sql(Statement::showWarnings());
+    }
+
+    /**
+     * FLUSH ATTRIBUTES.
+     *
+     * @return array<int, mixed>
+     */
+    public function flushAttributes(): array
+    {
+        return $this->sql(Statement::flushAttributes());
+    }
+
+    /**
+     * FLUSH HOSTNAMES.
+     *
+     * @return array<int, mixed>
+     */
+    public function flushHostnames(): array
+    {
+        return $this->sql(Statement::flushHostnames());
+    }
+
+    /**
+     * FLUSH LOGS.
+     *
+     * @return array<int, mixed>
+     */
+    public function flushLogs(): array
+    {
+        return $this->sql(Statement::flushLogs());
     }
 
     /**
