@@ -100,20 +100,29 @@ class QueryBuilderManager
     }
 
     /**
-     * @return array<string, mixed>
+     * Only the keys the static builder understands. App-specific sections
+     * (http, logging, catalog_index, vector, …) stay in Laravel config.
+     *
+     * @return array{defaultConnection: string, connections: array<string, mixed>}
      */
     protected function builderConfig(): array
     {
         $config = (array) $this->config->get('manticore', []);
 
-        if (! isset($config['connections']) || ! is_array($config['connections'])) {
-            $config['connections'] = [];
+        $connections = $config['connections'] ?? [];
+        if (! is_array($connections)) {
+            $connections = [];
         }
 
-        if (! isset($config['defaultConnection'])) {
-            $config['defaultConnection'] = 'default';
+        // Backward compatibility with the old flat "mysql-connection" section.
+        $legacyMysql = $this->config->get('manticore.mysql-connection');
+        if (is_array($legacyMysql) && $legacyMysql !== [] && ! isset($connections['default'])) {
+            $connections['default'] = $legacyMysql;
         }
 
-        return $config;
+        return [
+            'defaultConnection' => (string) ($config['defaultConnection'] ?? 'default'),
+            'connections' => $connections,
+        ];
     }
 }

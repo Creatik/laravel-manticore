@@ -7,9 +7,13 @@ namespace Annexhack\Manticore\Tests;
 use Annexhack\Manticore\Facades\Manticore;
 use Annexhack\Manticore\Facades\ManticoreDb;
 use Annexhack\Manticore\ManticoreManager;
-use Annexhack\Manticore\QueryBuilderManager;
-use Manticoresearch\Client;
 use Annexhack\Manticore\QueryBuilder\Builder as BaseBuilder;
+use Annexhack\Manticore\QueryBuilder\Parser;
+use Annexhack\Manticore\QueryBuilder\Query;
+use Annexhack\Manticore\QueryBuilderManager;
+use InvalidArgumentException;
+use Manticoresearch\Client;
+use stdClass;
 
 class PackageTest extends TestCase
 {
@@ -47,6 +51,34 @@ class PackageTest extends TestCase
         $this->assertInstanceOf(Client::class, $named->client());
     }
 
+    public function test_http_unknown_connection_throws(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Manticore HTTP connection [missing] is not configured.');
+
+        $this->app->make(ManticoreManager::class)->connection('missing')->client();
+    }
+
+    public function test_http_legacy_flat_connection_fallback(): void
+    {
+        config([
+            'manticore.http' => [
+                'default' => 'default',
+                'connections' => [],
+            ],
+            'manticore.connection' => [
+                'host' => '10.0.0.5',
+                'port' => 9308,
+                'timeout' => 7,
+            ],
+        ]);
+
+        $manager = new ManticoreManager($this->app['config']);
+        $client = $manager->client();
+
+        $this->assertInstanceOf(Client::class, $client);
+    }
+
     public function test_match_escaping(): void
     {
         $manager = $this->app->make(ManticoreManager::class);
@@ -64,5 +96,54 @@ class PackageTest extends TestCase
         $builderConfig = BaseBuilder::currentConfig();
         $this->assertSame('default', $builderConfig['defaultConnection']);
         $this->assertSame(9306, $builderConfig['connections']['default']['port']);
+        $this->assertArrayNotHasKey('http', $builderConfig);
+        $this->assertArrayNotHasKey('logging', $builderConfig);
+    }
+
+    public function test_mysql_connection_legacy_fallback(): void
+    {
+        config([
+            'manticore.connections' => [],
+            'manticore.mysql-connection' => [
+                'host' => '127.0.0.1',
+                'port' => 9306,
+                'prefix' => 'crm_',
+            ],
+        ]);
+
+        $db = new QueryBuilderManager($this->app['config']);
+        $db->configure();
+
+        $builderConfig = BaseBuilder::currentConfig();
+        $this->assertSame('crm_', $builderConfig['connections']['default']['prefix']);
+        $this->assertSame(9306, $builderConfig['connections']['default']['port']);
+    }
+
+    public function test_table_prefix_placeholder_resolves(): void
+    {
+        $this->assertSame('dev_catalog', Parser::resolveTableName('?catalog', 'dev_'));
+        $this->assertSame('dev_catalog', Parser::resolveTableName('catalog', 'dev_', true));
+        $this->assertSame('catalog', Parser::resolveTableName('catalog', 'dev_'));
+    }
+
+    public function test_query_to_sql_applies_prefix_without_server(): void
+    {
+        $query = new Query([
+            'prefix' => 'dev_',
+            'client' => new stdClass(),
+        ], '?catalog');
+
+        $sql = $query
+            ->select(['voltagnumber', 'mnfr'])
+            ->match('колодки')
+            ->andWhere('show_in_catalog = 1')
+            ->orderByDesc('weight()')
+            ->limit(10)
+            ->toSql();
+
+        $this->assertSame(
+            "SELECT voltagnumber, mnfr FROM dev_catalog WHERE MATCH('колодки') AND (show_in_catalog = 1) ORDER BY weight() DESC LIMIT 10",
+            $sql
+        );
     }
 }

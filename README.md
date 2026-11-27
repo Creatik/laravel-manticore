@@ -135,8 +135,8 @@ php artisan vendor:publish --tag=manticore-config
 | `MANTICORE_LOGGING` | `false` | Передавать `Log` в оба клиента |
 
 > Для обратной совместимости query builder понимает старые имена
-> `MANTICORE_MYSQL_HOST` / `MANTICORE_MYSQL_PORT`, а HTTP-клиент — старую плоскую
-> секцию `connection`.
+> `MANTICORE_MYSQL_HOST` / `MANTICORE_MYSQL_PORT` и плоскую секцию
+> `mysql-connection`, а HTTP-клиент — старую плоскую секцию `connection`.
 
 ## Использование
 

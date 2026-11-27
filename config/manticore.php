@@ -8,7 +8,7 @@ return [
     | Query builder connection (ManticoreQL / MySQL protocol, port 9306)
     |--------------------------------------------------------------------------
     |
-    | Used by ManticoreDb (avadim/manticore-query-builder-php).
+    | Used by ManticoreDb (built-in query builder in src/QueryBuilder/).
     |
     */
     'defaultConnection' => env('MANTICORE_CONNECTION', 'default'),
