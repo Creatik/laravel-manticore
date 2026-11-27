@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Annexhack\Manticore\Facades;
+namespace Creatik\Manticore\Facades;
 
-use Annexhack\Manticore\ManticoreManager;
+use Creatik\Manticore\ManticoreManager;
 use Illuminate\Support\Facades\Facade;
 
 /**

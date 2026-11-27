@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Annexhack\Manticore;
+namespace Creatik\Manticore;
 
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use Manticoresearch\Client;

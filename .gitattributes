@@ -3,3 +3,5 @@
 /.gitignore export-ignore
 /.gitattributes export-ignore
 /.github export-ignore
+/.opencode export-ignore
+/opencode.json export-ignore

@@ -10,14 +10,13 @@
         "query-builder",
         "sphinx"
     ],
-    "homepage": "https://github.com/drashupkin/laravel-manticore",
+    "homepage": "https://gitea.voltag.ru/drashupkin/laravel-manticore",
     "type": "library",
     "license": "MIT",
     "authors": [
         {
-            "name": "Dmitry Rashupkin",
-            "email": "annexhack@gmail.com",
-            "homepage": "https://github.com/annexhack"
+            "name": "Creatik / Dmitry Rashupkin",
+            "email": "annexhack@gmail.com"
         }
     ],
     "require": {
@@ -36,22 +35,22 @@
     },
     "autoload": {
         "psr-4": {
-            "Annexhack\\Manticore\\": "src/"
+            "Creatik\\Manticore\\": "src/"
         }
     },
     "autoload-dev": {
         "psr-4": {
-            "Annexhack\\Manticore\\Tests\\": "tests/"
+            "Creatik\\Manticore\\Tests\\": "tests/"
         }
     },
     "extra": {
         "laravel": {
             "providers": [
-                "Annexhack\\Manticore\\ManticoreServiceProvider"
+                "Creatik\\Manticore\\ManticoreServiceProvider"
             ],
             "aliases": {
-                "Manticore": "Annexhack\\Manticore\\Facades\\Manticore",
-                "ManticoreDb": "Annexhack\\Manticore\\Facades\\ManticoreDb"
+                "Manticore": "Creatik\\Manticore\\Facades\\Manticore",
+                "ManticoreDb": "Creatik\\Manticore\\Facades\\ManticoreDb"
             }
         }
     },

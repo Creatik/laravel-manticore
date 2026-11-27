@@ -45,7 +45,7 @@ src/
    - HTTP JSON API (порт 9308): фасад `Manticore`, менеджер `ManticoreManager`,
      внутри только официальный `Manticoresearch\Client`.
    - ManticoreQL/MySQL-протокол (порт 9306): фасад `ManticoreDb`,
-     менеджер `QueryBuilderManager`, внутри `Annexhack\Manticore\QueryBuilder`.
+     менеджер `QueryBuilderManager`, внутри `Creatik\Manticore\QueryBuilder`.
    - Не смешивать их в одном классе. Конфиг: `connections` (9306) и `http` (9308).
 
 4. **Обратная совместимость с проектом `crm.voltag.ru`:**
@@ -61,9 +61,11 @@ src/
      `auto_escape_search_phrase`, `engine` не трогать и не удалять.
 
 5. **Ленивые соединения.** Ни один менеджер не должен открывать соединение
-   (PDO/curl) в конструкторе или при resolve из контейнера. Исключение:
-   `boot()` провайдера вызывает только `QueryBuilderManager::configure()`
-   (передача конфига в статический `Builder::init`), без подключения.
+   (PDO/curl) в конструкторе или при resolve из контейнера. `PDOClient`
+   подключается только при реальном запросе (`exec`/`query`/`select`/…),
+   не при `table()` / `toSql()`. Исключение: `boot()` провайдера вызывает
+   только `QueryBuilderManager::configure()` (передача конфига в
+   статический `Builder::init`), без подключения.
 
 6. **Совместимость версий:** PHP `^8.1`, Laravel `10.x`–`13.x`. Не использовать
    функции PHP 8.2+/8.3+, если можно обойтись 8.1 (только если реально короче).
@@ -71,8 +73,8 @@ src/
 ## Соглашения по коду
 
 - `declare(strict_types=1);` в начале каждого PHP-файла.
-- Namespace корня пакета: `Annexhack\Manticore\`. Встроенный builder:
-  `Annexhack\Manticore\QueryBuilder\...` (пути и имена файлов перенесённых
+- Namespace корня пакета: `Creatik\Manticore\`. Встроенный builder:
+  `Creatik\Manticore\QueryBuilder\...` (пути и имена файлов перенесённых
   классов не менять — это упрощает сравнение с апстримом).
 - Докблоки фасадов `@method` держать актуальными при изменении менеджеров.
 - Комментарии и документация — на русском (README) / английский допустим

@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Annexhack\Manticore;
+namespace Creatik\Manticore;
 
-use Annexhack\Manticore\QueryBuilder\Builder as BaseBuilder;
-use Annexhack\Manticore\QueryBuilder\Connection;
-use Annexhack\Manticore\QueryBuilder\Query;
+use Creatik\Manticore\QueryBuilder\Builder as BaseBuilder;
+use Creatik\Manticore\QueryBuilder\Connection;
+use Creatik\Manticore\QueryBuilder\Query;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use Psr\Log\LoggerInterface;
 
@@ -77,6 +77,15 @@ class QueryBuilderManager
     {
         $this->config->set('manticore.defaultConnection', $name);
         $this->initializedSignature = null;
+        BaseBuilder::forgetConnections();
+    }
+
+    /**
+     * Drop cached PDO connections without changing config.
+     */
+    public function forgetConnections(): void
+    {
+        BaseBuilder::forgetConnections();
     }
 
     public function getLogger(): ?LoggerInterface

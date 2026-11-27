@@ -145,17 +145,20 @@ php artisan vendor:publish --tag=manticore-config
 Инициализация больше не нужна: провайдер сам передаёт конфиг в builder при старте.
 
 ```php
-use Annexhack\Manticore\Facades\ManticoreDb;
+use Creatik\Manticore\Facades\ManticoreDb;
 
-$rows = ManticoreDb::table('catalog')
+// Типичный запрос каталога (crm.voltag.ru): префикс из connections.*.prefix
+$result = ManticoreDb::table('?catalog')
     ->select(['voltagnumber', 'mnfr', 'sef'])
     ->match('колодки')
     ->andWhere('show_in_catalog = 1')
     ->orderByDesc('weight()')
     ->limit(10)
-    ->get();
+    ->exec();
 
-$sql = ManticoreDb::sql('SHOW TABLES')->get();
+$rows = $result->result(); // массив строк
+$sql  = ManticoreDb::table('?catalog')->match('колодки')->limit(10)->toSql();
+
 $tables = ManticoreDb::showTables();
 ```
 
@@ -165,13 +168,14 @@ $tables = ManticoreDb::showTables();
 $rows = ManticoreDb::connection('archive')
     ->table('catalog')
     ->where('mnfr', 'BOSCH')
-    ->get();
+    ->exec()
+    ->result();
 ```
 
 ### HTTP-клиент (официальный клиент)
 
 ```php
-use Annexhack\Manticore\Facades\Manticore;
+use Creatik\Manticore\Facades\Manticore;
 
 $client = Manticore::client();                       // \Manticoresearch\Client
 $table  = Manticore::table('catalog');               // \Manticoresearch\Table
@@ -191,8 +195,8 @@ $bi   = Manticore::connection('analytics', 5); // имя соединения + 
 ### Сервисы вместо фасадов
 
 ```php
-use Annexhack\Manticore\ManticoreManager;
-use Annexhack\Manticore\QueryBuilderManager;
+use Creatik\Manticore\ManticoreManager;
+use Creatik\Manticore\QueryBuilderManager;
 
 public function __construct(
     private ManticoreManager $manticore,
@@ -228,13 +232,13 @@ public function __construct(
    use avadim\Manticore\QueryBuilder\Builder as ManticoreDb;
 
    // стало
-   use Annexhack\Manticore\Facades\ManticoreDb;
+   use Creatik\Manticore\Facades\ManticoreDb;
    ```
 
    Если нужен прямой доступ к классу builder'а:
 
    ```php
-   use Annexhack\Manticore\QueryBuilder\Builder as ManticoreDb;
+   use Creatik\Manticore\QueryBuilder\Builder as ManticoreDb;
    ```
 
 4. Уберите ручную инициализацию — она больше не нужна:
@@ -245,7 +249,7 @@ public function __construct(
 
 5. Если использовался самописный `App\Services\Manticore\ManticoreManager`
    и фасад `App\Facades\Manticore`, замените их на
-   `Annexhack\Manticore\Facades\Manticore` / `Annexhack\Manticore\ManticoreManager`.
+   `Creatik\Manticore\Facades\Manticore` / `Creatik\Manticore\ManticoreManager`.
    API совместим: `client()`, `connection(int $timeout)`, `table()`, `search()`,
    `sql()`, `escapeMatch()`.
 

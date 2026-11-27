@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Annexhack\Manticore\Tests;
+namespace Creatik\Manticore\Tests;
 
-use Annexhack\Manticore\ManticoreServiceProvider;
+use Creatik\Manticore\ManticoreServiceProvider;
 use Orchestra\Testbench\TestCase as OrchestraTestCase;
 
 abstract class TestCase extends OrchestraTestCase

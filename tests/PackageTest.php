@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Annexhack\Manticore\Tests;
+namespace Creatik\Manticore\Tests;
 
-use Annexhack\Manticore\Facades\Manticore;
-use Annexhack\Manticore\Facades\ManticoreDb;
-use Annexhack\Manticore\ManticoreManager;
-use Annexhack\Manticore\QueryBuilder\Builder as BaseBuilder;
-use Annexhack\Manticore\QueryBuilder\Parser;
-use Annexhack\Manticore\QueryBuilder\Query;
-use Annexhack\Manticore\QueryBuilderManager;
+use Creatik\Manticore\Facades\Manticore;
+use Creatik\Manticore\Facades\ManticoreDb;
+use Creatik\Manticore\ManticoreManager;
+use Creatik\Manticore\QueryBuilder\Builder as BaseBuilder;
+use Creatik\Manticore\QueryBuilder\Parser;
+use Creatik\Manticore\QueryBuilder\Query;
+use Creatik\Manticore\QueryBuilderManager;
 use InvalidArgumentException;
 use Manticoresearch\Client;
 use stdClass;
@@ -145,5 +145,40 @@ class PackageTest extends TestCase
             "SELECT voltagnumber, mnfr FROM dev_catalog WHERE MATCH('колодки') AND (show_in_catalog = 1) ORDER BY weight() DESC LIMIT 10",
             $sql
         );
+    }
+
+    public function test_facade_to_sql_stays_lazy_and_supports_where_in(): void
+    {
+        config(['manticore.connections.default.prefix' => 'dev_']);
+
+        $db = $this->app->make(QueryBuilderManager::class);
+        $db->configure();
+        $db->forgetConnections();
+
+        $sql = ManticoreDb::table('?catalog')
+            ->select(['id', 'mnfr'])
+            ->match('колодки')
+            ->andWhereIn('status', [1, 2])
+            ->limit(5)
+            ->toSql();
+
+        $this->assertSame(
+            "SELECT id, mnfr FROM dev_catalog WHERE MATCH('колодки') AND ((status IN(1,2))) LIMIT 5",
+            $sql
+        );
+        $this->assertFalse(BaseBuilder::connection()->client()->isConnected());
+    }
+
+    public function test_forget_connections_clears_cache(): void
+    {
+        $db = $this->app->make(QueryBuilderManager::class);
+        $db->configure();
+
+        $first = BaseBuilder::connection();
+        $db->forgetConnections();
+        $second = BaseBuilder::connection();
+
+        $this->assertNotSame($first, $second);
+        $this->assertFalse($second->client()->isConnected());
     }
 }

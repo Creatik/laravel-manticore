@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Annexhack\Manticore;
+namespace Creatik\Manticore;
 
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Support\ServiceProvider;
@@ -27,7 +27,7 @@ class ManticoreServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        // Keeps direct static calls to Annexhack\Manticore\QueryBuilder\Builder
+        // Keeps direct static calls to Creatik\Manticore\QueryBuilder\Builder
         // working without an explicit Builder::init() in application code.
         $this->app->make(QueryBuilderManager::class)->configure();
 
