@@ -1,0 +1,9 @@
+{
+  "permission": {
+    "doom_loop": "allow"
+  },
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": [
+    ".opencode/rules/manticore.md"
+  ]
+}
